@@ -2,23 +2,18 @@ from pymavlink import mavutil
 import sys
 import time
 import math
-HEDEF_ENLEM = -35.3628127 
-HEDEF_BOYLAM = 149.1652379 
+import socket
+import json
+from konum_hesap import mesafe
 TYPE_MASK = 3576
 TIMEOUT_SURESI = 5
-GOREREK_IRTIFA = 20
+GOREV_PORTU = 15001
 VARIS_ESIGI = 0.5
 BEKLEME_SURESI = 3
-INIS_ESIGI = GOREREK_IRTIFA - 0.5
 GUIDED_MOD = 4 
 LAND_MOD = 9
 BAGLANTI_ADRESI = "udpin:127.0.0.1:14552"
-METRE_PER_DERECE = 111320
-def mesafe(enlem_1, boylam_1, HEDEF_ENLEM, HEDEF_BOYLAM):
-    dikeyde_alinan_yol = (HEDEF_ENLEM - enlem_1) * METRE_PER_DERECE
-    yatayda_alinan_yol = (HEDEF_BOYLAM - boylam_1) * math.cos(math.radians(enlem_1)) * METRE_PER_DERECE
-    alinan_yol = math.sqrt(yatayda_alinan_yol * yatayda_alinan_yol + dikeyde_alinan_yol * dikeyde_alinan_yol )
-    return(alinan_yol)
+
 def mod_bekle(mod_numarasi):
      baslangic = time.time()
      while time.time() - baslangic < TIMEOUT_SURESI: 
@@ -49,7 +44,17 @@ kalp_atisi = baglanti.wait_heartbeat(timeout= TIMEOUT_SURESI)
 if kalp_atisi is None:
     sys.exit("Kalp atisi alinmadi")
 print("kalp atisi alindi")
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)  
+s.bind(("127.0.0.1", GOREV_PORTU))                          
+veri, adres = s.recvfrom(1024)                         
+bilgi_acildi = veri.decode()
+gorev = json.loads(veri)
+hedef_enlem = gorev["enlem"]
+hedef_boylam = gorev["boylam"]
+gorev_irtifa = 10
+INIS_ESIGI = gorev_irtifa - 0.5
 try:
+    print(f"Gorev alindi: {gorev["kutu"], gorev["konum_adi"], gorev["gorev_id"]}")
     gorev_tamamlandi = False
     baglanti.set_mode("GUIDED")
     print(mod_bekle(4))
@@ -60,7 +65,7 @@ try:
     ack_bekle(mavutil.mavlink.MAV_CMD_COMPONENT_ARM_DISARM)
 
 # Kalkis 
-    baglanti.mav.command_long_send(baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 0, GOREREK_IRTIFA)
+    baglanti.mav.command_long_send(baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 0, gorev_irtifa)
     ack_bekle(mavutil.mavlink.MAV_CMD_NAV_TAKEOFF)
 
 # INIS_ESIGI'ni gecince
@@ -71,7 +76,7 @@ try:
         irtifa = (konum.relative_alt)/1000
         print(irtifa)
         if irtifa > INIS_ESIGI:
-            baglanti.mav.set_position_target_global_int_send(0, baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, TYPE_MASK, int(HEDEF_ENLEM *10000000) , int(HEDEF_BOYLAM * 10000000) , GOREREK_IRTIFA, 0, 0, 0,  0, 0, 0,  0, 0)
+            baglanti.mav.set_position_target_global_int_send(0, baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, TYPE_MASK, int(hedef_enlem *10000000) , int(hedef_boylam * 10000000) , gorev_irtifa, 0, 0, 0,  0, 0, 0,  0, 0)
             break
     while True:
         konum = baglanti.recv_match(type="GLOBAL_POSITION_INT", blocking=True, timeout= TIMEOUT_SURESI)
@@ -79,8 +84,8 @@ try:
             sys.exit("Konum bilgisi alinamadi")
         enlem_1 = konum.lat / 10000000
         boylam_1 = konum.lon / 10000000
-        print(mesafe(enlem_1, boylam_1, HEDEF_ENLEM, HEDEF_BOYLAM ))
-        if mesafe(enlem_1, boylam_1, HEDEF_ENLEM, HEDEF_BOYLAM ) < VARIS_ESIGI:
+        print(mesafe(enlem_1, boylam_1, hedef_enlem, hedef_boylam ))
+        if mesafe(enlem_1, boylam_1, hedef_enlem, hedef_boylam ) < VARIS_ESIGI:
             print("hedefe varildi")
             time.sleep(BEKLEME_SURESI)
             baglanti.set_mode("LAND")
