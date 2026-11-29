@@ -11,6 +11,7 @@ TIMEOUT_SURESI = 5
 GOREV_PORTU = 15001
 PANEL_PORTU = 15000
 VARIS_ESIGI = 0.5
+DURUM_ARALIGI = 1
 BEKLEME_SURESI = 3
 GUIDED_MOD = 4 
 LAND_MOD = 9
@@ -90,15 +91,17 @@ try:
     baglanti.mav.command_long_send(baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_CMD_NAV_TAKEOFF, 0, 0, 0, 0, 0, 0, 0, gorev_irtifa)
     ack_bekle(mavutil.mavlink.MAV_CMD_NAV_TAKEOFF)
     durum_gonder("kalkis", konum)
-
 # INIS_ESIGI'ni gecince
+    son_gonderim = 0
     while True:
         konum = baglanti.recv_match(type="GLOBAL_POSITION_INT", blocking=True, timeout= TIMEOUT_SURESI)
         if konum is None:
             sys.exit("Konum bilgisi alinamadi")
         irtifa = (konum.relative_alt)/1000
         print(irtifa)
-        durum_gonder("kalkis", konum)
+        if time.time() - son_gonderim >= 1:
+            durum_gonder("kalkis", konum)
+            son_gonderim = time.time()
         if irtifa > INIS_ESIGI:
             baglanti.mav.set_position_target_global_int_send(0, baglanti.target_system, baglanti.target_component, mavutil.mavlink.MAV_FRAME_GLOBAL_RELATIVE_ALT_INT, TYPE_MASK, int(hedef_enlem *10000000) , int(hedef_boylam * 10000000) , gorev_irtifa, 0, 0, 0,  0, 0, 0,  0, 0)
             durum_gonder("yolda", konum)
@@ -110,7 +113,9 @@ try:
         enlem_1 = konum.lat / 10000000
         boylam_1 = konum.lon / 10000000
         print(mesafe(enlem_1, boylam_1, hedef_enlem, hedef_boylam ))
-        durum_gonder("yolda", konum)
+        if time.time() - son_gonderim >= DURUM_ARALIGI:
+            durum_gonder("yolda", konum)
+            son_gonderim = time.time()
         if mesafe(enlem_1, boylam_1, hedef_enlem, hedef_boylam ) < VARIS_ESIGI:
             print("hedefe varildi")
             durum_gonder("hedefte", konum)
