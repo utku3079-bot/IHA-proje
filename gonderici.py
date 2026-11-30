@@ -14,6 +14,6 @@ while True:
     bilgi_acildi = veri.decode()
     cevap = json.loads(veri)
     print(f" Asama : {cevap["asama"]}, irtifa: {cevap["irtifa"]}, kalan mesafe: {cevap["hedefe_mesafe"]:.1f}")
-    if cevap["asama"] == "inis":
+    if cevap["asama"] == "tamamlandi":
         break
     

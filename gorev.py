@@ -14,6 +14,8 @@ VARIS_ESIGI = 0.5
 DURUM_ARALIGI = 1
 BEKLEME_SURESI = 3
 GUIDED_MOD = 4 
+INIS_SURE_SINIRI = 60
+ARMED_BITI = mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
 LAND_MOD = 9
 BAGLANTI_ADRESI = "udpin:127.0.0.1:14552"
 def durum_gonder(asama, konum):
@@ -99,7 +101,7 @@ try:
             sys.exit("Konum bilgisi alinamadi")
         irtifa = (konum.relative_alt)/1000
         print(irtifa)
-        if time.time() - son_gonderim >= 1:
+        if time.time() - son_gonderim >= DURUM_ARALIGI:
             durum_gonder("kalkis", konum)
             son_gonderim = time.time()
         if irtifa > INIS_ESIGI:
@@ -123,8 +125,27 @@ try:
             baglanti.set_mode("LAND")
             mod_bekle(LAND_MOD)
             durum_gonder("inis", konum)
+            inis_baslangic = time.time()
+            while time.time() - inis_baslangic < INIS_SURE_SINIRI:
+                gonderi = baglanti.recv_match(type = ["HEARTBEAT", "GLOBAL_POSITION_INT"], blocking = True, timeout = TIMEOUT_SURESI)
+                if gonderi is None:
+                    sys.exit("Hata: iniste konum/heartbeat gelmedi")
+                if gonderi.get_type() == "HEARTBEAT":
+                    motor_durumu = gonderi.base_mode
+                    if (motor_durumu & ARMED_BITI) != ARMED_BITI:
+                        durum_gonder("tamamlandi", konum)
+                        break
+                if gonderi.get_type() == "GLOBAL_POSITION_INT":
+                    konum = gonderi
+                    if time.time() - son_gonderim >= DURUM_ARALIGI:
+                        son_gonderim = time.time()
+                        durum_gonder("inis", konum)
+                    
+            else:
+                sys.exit("Hata: İHA 60 s içinde disarm olmadi")
             gorev_tamamlandi = True
             break
+               
 finally: 
     if gorev_tamamlandi is False:
         baglanti.set_mode("RTL")
