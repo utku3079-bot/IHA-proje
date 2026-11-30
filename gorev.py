@@ -37,6 +37,18 @@ def durum_gonder(asama, konum):
     }
     yazi = json.dumps(mesaj)
     s.sendto(yazi.encode(), (adres[0], PANEL_PORTU))
+def hata_gonder(neden, eylem):
+    mesaj = {
+        "surum": 0,
+        "tip": "hata",
+        "gorev_id": gorev["gorev_id"],
+        "zaman": time.time(),
+        "neden": neden,
+        "eylem": eylem,
+    }
+    yazi = json.dumps(mesaj)
+    s.sendto(yazi.encode(), (adres[0], PANEL_PORTU))
+
 def mod_bekle(mod_numarasi):
      baslangic = time.time()
      while time.time() - baslangic < TIMEOUT_SURESI: 
@@ -145,7 +157,12 @@ try:
                 sys.exit("Hata: İHA 60 s içinde disarm olmadi")
             gorev_tamamlandi = True
             break
-               
+except (SystemExit, KeyboardInterrupt) as hata:
+    neden = str(hata)
+    if neden == "" :
+        neden = "Kullanici durdurdu"
+    hata_gonder(neden, "RTL")
+    raise
 finally: 
     if gorev_tamamlandi is False:
         baglanti.set_mode("RTL")

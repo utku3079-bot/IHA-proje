@@ -13,7 +13,11 @@ while True:
     veri, adres = s.recvfrom(1024)                         
     bilgi_acildi = veri.decode()
     cevap = json.loads(veri)
-    print(f" Asama : {cevap["asama"]}, irtifa: {cevap["irtifa"]}, kalan mesafe: {cevap["hedefe_mesafe"]:.1f}")
+    if cevap["tip"] == "hata":
+        print(f"HATA: {cevap["neden"], cevap["eylem"]}")
+        break
+    else:
+        print(f" Asama : {cevap["asama"]}, irtifa: {cevap["irtifa"]}, kalan mesafe: {cevap["hedefe_mesafe"]:.1f}")
     if cevap["asama"] == "tamamlandi":
         break
     
