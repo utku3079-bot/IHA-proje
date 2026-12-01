@@ -18,14 +18,23 @@ Kurulumdan sonra:
    ```
 
 2. Console penceresinde yeşil `EKF3 IMU0 is using GPS` satırını bekle.
-3. İkinci bir Ubuntu terminalinde betiği çalıştır:
+3. İkinci bir Ubuntu terminalinde İHA tarafını başlat. `kalp atisi alindi` yazınca panelden görev bekler:
 
    ```bash
    cd ~/IHA-proje
    python gorev.py
    ```
 
-Aynı portu dinleyen iki betik aynı anda çalışamaz (aşağıdaki tabloda hangi betiğin hangi portu kullandığı yazıyor).
+4. Üçüncü bir Ubuntu terminalinde paneli başlat ve kutu numarasını yaz:
+
+   ```bash
+   cd ~/IHA-proje
+   python panel.py
+   ```
+
+   Panel görevi gönderir, İHA'nın durumunu her saniye gösterir ve görev bitince (`tamamlandi`) ya da hata olunca kapanır.
+
+Sıra önemli: `gorev.py` dinlemiyorken gönderilen görev kaybolur (panel 3 kez dener, sonra "IHA cevap vermiyor" der). Her denemeden önce simülatörü yeniden başlat; yoksa İHA bir önceki hedefte başlar. Aynı portu dinleyen iki betik aynı anda çalışamaz (aşağıdaki tabloda hangi betiğin hangi portu kullandığı yazıyor).
 
 ## Dosyalar
 
@@ -34,7 +43,10 @@ Aynı portu dinleyen iki betik aynı anda çalışamaz (aşağıdaki tabloda han
 | `ilk_baglanti.py` | 14551 | İHA'ya bağlanır ve ilk HEARTBEAT mesajını ekrana basar. Bağlantının çalıştığını denemenin en kısa yolu. |
 | `irtifa_oku.py` | 14551 | GLOBAL_POSITION_INT mesajını sürekli okuyup enlem, boylam ve irtifayı (metre) yazdırır. Çıkmak için Ctrl+C. |
 | `arm_durumu.py` | 14551 | HEARTBEAT'teki `base_mode` alanının 128 bitine bakarak İHA'nın `ARMED` mı `DISARMED` mı olduğunu sürekli yazdırır. Komut gönderen bir betiği denerken ikinci pencerede açık tutmak için. |
-| `gorev.py` | 14552 | **Komut gönderir. Asıl görev betiği.** GUIDED moduna geçer, arm eder, `GOREREK_IRTIFA` (20 m) yüksekliğe kalkar, `HEDEF_ENLEM`/`HEDEF_BOYLAM` koordinatına uçar (SET_POSITION_TARGET_GLOBAL_INT), hedefe `VARIS_ESIGI` kadar yaklaşınca `BEKLEME_SURESI` bekler ve orada LAND ile iner. Her komutun cevabını `ack_bekle()`, her mod değişikliğini HEARTBEAT'teki `custom_mode` ile `mod_bekle()` doğrular; bir şey ters giderse ya da 5 saniye içinde cevap gelmezse nedenini yazıp durur. Görev yarıda kalırsa (hata, Ctrl+C) `finally` bloğu İHA'yı RTL ile eve döndürür. Ayarlar dosyanın başındaki sabitlerde. |
+| `gorev.py` | 14552, 15001 | **Komut gönderir. Asıl görev betiği.** 15001'de panelden `gorev` mesajı bekler; gelince GUIDED moduna geçer, arm eder, görevdeki irtifaya kalkar, görevdeki koordinata uçar (SET_POSITION_TARGET_GLOBAL_INT), hedefe `VARIS_ESIGI` kadar yaklaşınca `BEKLEME_SURESI` bekler, LAND ile iner ve disarm olmasını bekler. Panele (15000) her saniye ve her aşama değişiminde `durum`, bir sorun olunca `hata` mesajı gönderir ([ARAYUZ.md](ARAYUZ.md)). Her komutun cevabını `ack_bekle()`, her mod değişikliğini HEARTBEAT'teki `custom_mode` ile `mod_bekle()` doğrular; bir şey ters giderse ya da 5 saniye içinde cevap gelmezse nedenini panele bildirip durur. Görev yarıda kalırsa (hata, Ctrl+C) `finally` bloğu İHA'yı RTL ile eve döndürür. Ayarlar dosyanın başındaki sabitlerde. |
+| `panel.py` | 15000 | Görev paneli v1. `kutular.csv`'deki kutuları listeler, kullanıcıya seçtirir (geçersiz numara kabul etmez), seçilen kutudan `gorev` mesajı üretip `gorev.py`'ye gönderir. Onay 2 saniyede gelmezse görevi en fazla 3 kez tekrar gönderir. Gelen `durum` ve `hata` mesajlarını gösterir; 5 saniye mesaj gelmezse "Baglanti kopuk" der. İHA'ya doğrudan bağlanmaz. |
+| `kutular.csv` | — | Panelin kutu listesi: `kutu,konum_adi,enlem,boylam,aruco_id`. Şimdilik SITL kalkış noktasının çevresinde üç örnek kutu (50 m kuzey, 50 m doğu, kuzeydoğu). |
+| `ARAYUZ.md` | — | Panel ile İHA arasındaki mesaj formatı (UDP, JSON; `gorev`, `durum`, `sonuc`, `hata`). İki taraf da bu belgeye uyar. |
 | `konum_hesap.py` | — | İki enlem/boylam noktası arasındaki mesafeyi metre olarak hesaplayan `mesafe()` fonksiyonu ve testi. Kısa mesafeler için düz yer yaklaşımı (1° enlem ≈ 111 320 m, boylam enlemin kosinüsüyle küçülür). İHA'ya bağlanmaz. |
 | `komut_gonder.py` | 14552 | **Komut gönderir.** GUIDED moduna geçer, arm eder, 20 m'ye kalkar, servo 9'u açıp 5 saniye sonra kapatır ve LAND moduyla iner. Arm ve kalkış komutlarının cevabını (COMMAND_ACK) kontrol eder, reddedilirse durur; kalkış cevabı 5 saniye içinde gelmezse de durur. Servonun konumunu SERVO_OUTPUT_RAW ile doğrular. Servo kısmı alıştırma amaçlıdır. |
 | `log_analiz.py` | — | Bir uçuş kaydını (`.BIN`) okur; irtifa, batarya gerilimi ve dikey titreşim grafiklerini `irtifa.png`, `gerilim.png` ve `vibration.png` olarak kaydeder, kısa bir özet yazdırır. İHA'ya bağlanmaz. Başka bir uçuşu incelemek için dosyanın başındaki `kayit_yolu` değiştirilir; grafikler her çalıştırmada yeniden yazılır. |
@@ -115,3 +127,28 @@ Git ve GitHub, WSL, ArduPilot SITL kurulumu, Mission Planner ile AUTO görevi ve
 - Fonksiyon çağrısının içine `HEDEF_ENLEM = ...` yazmak sözdizimi hatası verdi; zaman alanı unutulunca bütün alanlar bir sıra kaydı.
 - `if mod_bekle is True` fonksiyonun kendisine baktığı için hiç doğru olmadı; görev tamamlandı sayılmadı ve iniş sonrası gereksiz RTL gönderildi.
 - `VARIS_ESIGI = 0.05` SITL'de çalışıyor ama gerçek GPS'te birkaç metrelik oynama yüzünden hiç ulaşılamayabilir; gerçek uçuştan önce büyütülecek.
+
+## Görev paneli v1 (30 Kasım – 1 Aralık 2026)
+
+Kademe 1'in yazılım akışı, fotoğraf hariç, SITL'de baştan sona çalışıyor: panelde kutu seçilir, `gorev.py` görevi UDP ile alır, İHA o koordinata uçup iner, panel her saniye durumu ve sonunda `tamamlandi` gösterir. Örnek kayıt: `00000028.BIN` (P-103'e uçuş).
+
+### Ne öğrendim
+
+- **JSON:** `json.dumps` sözlüğü yazıya, `json.loads` yazıyı sözlüğe çevirir. Ağdan yalnızca byte geçer; `.encode()` / `.decode()`.
+- **UDP soketleri:** `bind` ile kendi portunu dinlemek, `sendto` ile karşı tarafın portuna göndermek, `recvfrom` ile alıp gönderenin adresini öğrenmek. Her program kendi kutusunu dinler, karşı tarafınkine gönderir. Dinleyen yoksa paket sessizce kaybolur.
+- **Mesaj formatını önceden yazmak:** `tip` alanı her mesajda olduğu için alıcı önce ona bakıp mesajın kalanını nasıl okuyacağına karar veriyor.
+- **Birden çok mesaj türü:** `recv_match(type=[...])` ve `get_type()`; iniş sırasında hem konum hem HEARTBEAT okumak.
+- **`try/except`:** `ValueError` (sayıya çevrilemeyen giriş), `TimeoutError` (soket süresi doldu), `SystemExit` ve `KeyboardInterrupt` (hatayı tek yerde yakalayıp panele bildirmek, sonra `raise`).
+- **`for ... else` / `while ... else`:** `else` yalnızca döngü `break` olmadan bittiğinde çalışır; "3 denemede de olmadı" ya da "süre doldu" durumunu ayırmak için.
+- **Negatif indeks:** `kutular[-1]` son eleman demek; 0 girilince çökmeden yanlış kutu seçiliyordu. Aralık `if 1 <= secim <= len(kutular)` ile kontrol ediliyor.
+
+### Ne çalışmadı
+
+- İki program da aynı portu (15000) kullanınca biri kendine mesaj gönderdi, diğeri `bind` edemedi.
+- `bind` göndermeden sonra yapılınca cevap kaybolabiliyordu; `bind` önce gelmeli.
+- `mesafe` fonksiyonu kopyalanıp parametre adları değiştirilirken boylam yerine enlem yazıldı; mesafe 16 750 km çıktı ve İHA hiç inmedi. Kopyalamak yerine `from konum_hesap import mesafe`.
+- Aynı isim (`irtifa`) hem hedef hem ölçülen irtifa için kullanılınca hedefin üstüne yazıldı.
+- `get_type` parantezsiz yazılınca fonksiyonun kendisiyle karşılaştırıldı, hiç eşleşmedi.
+- İniş döngüsünden sonra görevden çıkılmayınca "hedefe varıldı → LAND → tamamlandı" sonsuza kadar tekrarlandı.
+- `break`'ten sonra yazılan `print` hiç çalışmadı; bağlantı kopunca panel sessizce kapandı.
+- `except` sonrası `break` olmayınca eski mesaj yeni gibi tekrar tekrar yazdırıldı.
