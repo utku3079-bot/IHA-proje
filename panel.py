@@ -1,10 +1,14 @@
 import json
 import socket
 import time
+import sys
 GOREV_IRTIFASI = 20
 GOREV_PORTU = 15001
 PANEL_PORTU = 15000
 KUTU_DOSYASI = "kutular.csv"
+ONAY_SURESI = 2      # gorev_alindi icin her denemede beklenecek sure (s)
+DENEME_SAYISI = 3  
+BAGLANTI_SURESI = 5
 kutular = []
 with open(KUTU_DOSYASI, "r") as dosya:
     dosya.readline()
@@ -34,10 +38,33 @@ gorev = {
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
 s.bind(("127.0.0.1", PANEL_PORTU)) 
 yazi = json.dumps(gorev)
-s.sendto(yazi.encode(), ("127.0.0.1", GOREV_PORTU))      
-print(f"Gorev gonderildi : {secilen["kutu"]}, {secilen["konum_adi"]}")
+
+
+s.settimeout(ONAY_SURESI) 
+for deneme in range(DENEME_SAYISI):
+    s.sendto(yazi.encode(), ("127.0.0.1", GOREV_PORTU))
+    print(f"Gorev gonderildi: {secilen['kutu']} / {secilen['konum_adi']} (deneme {deneme + 1}/{DENEME_SAYISI})")
+    try:
+        veri, adres = s.recvfrom(1024)
+        cevap = json.loads(veri.decode())
+        
+        if cevap["tip"] == "durum" and cevap["gorev_id"] == gorev["gorev_id"]:
+            print(f"IHA gorevi aldi ({cevap['asama']})")
+            break
+    except TimeoutError:
+        print(f"{ONAY_SURESI} saniyede cevap gelmedi, tekrar deneniyor")
+else:
+    
+    sys.exit("IHA cevap vermiyor")
+
+
+s.settimeout(BAGLANTI_SURESI)  
 while True:
-    veri, adres = s.recvfrom(1024)                         
+    try:
+        veri, adres = s.recvfrom(1024)
+    except TimeoutError:
+        print(f"Baglanti kopuk: {BAGLANTI_SURESI} saniyede durum gelmedi")
+        break
     bilgi_acildi = veri.decode()
     cevap = json.loads(veri)
     if cevap["tip"] == "hata":
