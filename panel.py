@@ -1,3 +1,9 @@
+import json
+import socket
+import time
+GOREV_IRTIFASI = 20
+GOREV_PORTU = 15001
+PANEL_PORTU = 15000
 KUTU_DOSYASI = "kutular.csv"
 kutular = []
 with open(KUTU_DOSYASI, "r") as dosya:
@@ -11,4 +17,22 @@ for i in range(len(kutular)):
     print(f"{i + 1}) {kutular[i]["kutu"]} {kutular[i]["konum_adi"]}")
 secim = int(input("Kutu numarasi: "))
 secilen = kutular[secim - 1]
-print(secilen)
+gorev = {
+    "surum" : 0, "tip"	: "gorev", "gorev_id"	: f"G-{int(time.time())}", "zaman"	: time.time(), "kutu": secilen["kutu"], "konum_adi": secilen["konum_adi"], "enlem": secilen["enlem"], "boylam": secilen["boylam"], "aruco_id": secilen["aruco_id"], "irtifa" : GOREV_IRTIFASI,
+}
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(("127.0.0.1", PANEL_PORTU)) 
+yazi = json.dumps(gorev)
+s.sendto(yazi.encode(), ("127.0.0.1", GOREV_PORTU))      
+print(f"Gorev gonderildi : {secilen["kutu"]}, {secilen["konum_adi"]}")
+while True:
+    veri, adres = s.recvfrom(1024)                         
+    bilgi_acildi = veri.decode()
+    cevap = json.loads(veri)
+    if cevap["tip"] == "hata":
+        print(f"HATA: {cevap["neden"], cevap["eylem"]}")
+        break
+    else:
+        print(f" Asama : {cevap["asama"]}, irtifa: {cevap["irtifa"]}, kalan mesafe: {cevap["hedefe_mesafe"]:.1f}")
+    if cevap["asama"] == "tamamlandi":
+        break
