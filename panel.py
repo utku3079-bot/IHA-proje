@@ -15,7 +15,18 @@ with open(KUTU_DOSYASI, "r") as dosya:
 for i in range(len(kutular)):
     
     print(f"{i + 1}) {kutular[i]["kutu"]} {kutular[i]["konum_adi"]}")
-secim = int(input("Kutu numarasi: "))
+while True:
+    try:
+        secim = int(input("Kutu numarasi: "))
+        if 1 <= secim <= len(kutular):
+            break
+        else: 
+            print(f"lutfen 1 ile {len(kutular)} araligindan (ikisi de dahil) bir sayi giriniz.")
+            continue
+        
+
+    except ValueError:
+        print("Gecersiz numara")
 secilen = kutular[secim - 1]
 gorev = {
     "surum" : 0, "tip"	: "gorev", "gorev_id"	: f"G-{int(time.time())}", "zaman"	: time.time(), "kutu": secilen["kutu"], "konum_adi": secilen["konum_adi"], "enlem": secilen["enlem"], "boylam": secilen["boylam"], "aruco_id": secilen["aruco_id"], "irtifa" : GOREV_IRTIFASI,
