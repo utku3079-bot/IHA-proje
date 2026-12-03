@@ -1,6 +1,6 @@
 import cv2
 ARUCO_SOZLUGU = cv2.aruco.DICT_4X4_250
-RESIM_DOSYASI = "aruco_101.png
+RESIM_DOSYASI = "foto101.jpeg"
 sozluk = cv2.aruco.getPredefinedDictionary(ARUCO_SOZLUGU)
 
 resim_ac = cv2.imread(RESIM_DOSYASI, cv2.IMREAD_GRAYSCALE)
