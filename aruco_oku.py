@@ -1,7 +1,10 @@
 import cv2
+import sys
 ARUCO_SOZLUGU = cv2.aruco.DICT_4X4_250
-RESIM_DOSYASI = "foto101.jpeg"
-SONUC_DOSYASI = "sonuc_101.jpg"
+if len(sys.argv) < 2 :
+    sys.exit("Dosya adi yok")
+RESIM_DOSYASI = sys.argv[1]
+SONUC_DOSYASI = f"sonuc_test_{RESIM_DOSYASI}"
 sozluk = cv2.aruco.getPredefinedDictionary(ARUCO_SOZLUGU)
 
 renkli_resim = cv2.imread(RESIM_DOSYASI)
@@ -17,4 +20,4 @@ else:
     print(f"Isaret {aruco_id} bulundu, merkez: ({merkez[0]:.1f}, {merkez[1]:.1f})")
     cv2.aruco.drawDetectedMarkers(renkli_resim, koseler, idler)
     cv2.imwrite(SONUC_DOSYASI, renkli_resim)
-    print(f"Sonuc resmi kaydedildi: {SONUC_DOSYASI}")
+    
