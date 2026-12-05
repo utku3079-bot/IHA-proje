@@ -59,7 +59,7 @@ Her mesajda bulunur:
 | `kutu` | yazı | evet | Kutu kodu, örn. `"P-102"` |
 | `konum_adi` | yazı | evet | Saha konumu, örn. `"A-3"` |
 | `enlem`, `boylam` | sayı | evet | Konumun koordinatı (derece) |
-| `aruco_id` | sayı | evet | Kutunun üstünde olması beklenen işaretin kimliği (Kademe 2'de kullanılır) |
+| `aruco_id` | sayı | evet | Kutunun üstünde olması beklenen işaretin kimliği (Kademe 2'de kullanılır). Sözlük: `DICT_4X4_250` (0–249). |
 | `irtifa` | sayı | hayır | Uçuş irtifası, verilmezse 20 m |
 
 ```json

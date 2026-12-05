@@ -51,6 +51,11 @@ Sıra önemli: `gorev.py` dinlemiyorken gönderilen görev kaybolur (panel 3 kez
 | `komut_gonder.py` | 14552 | **Komut gönderir.** GUIDED moduna geçer, arm eder, 20 m'ye kalkar, servo 9'u açıp 5 saniye sonra kapatır ve LAND moduyla iner. Arm ve kalkış komutlarının cevabını (COMMAND_ACK) kontrol eder, reddedilirse durur; kalkış cevabı 5 saniye içinde gelmezse de durur. Servonun konumunu SERVO_OUTPUT_RAW ile doğrular. Servo kısmı alıştırma amaçlıdır. |
 | `log_analiz.py` | — | Bir uçuş kaydını (`.BIN`) okur; irtifa, batarya gerilimi ve dikey titreşim grafiklerini `irtifa.png`, `gerilim.png` ve `vibration.png` olarak kaydeder, kısa bir özet yazdırır. İHA'ya bağlanmaz. Başka bir uçuşu incelemek için dosyanın başındaki `kayit_yolu` değiştirilir; grafikler her çalıştırmada yeniden yazılır. |
 | `yuk_birakma_gorevi.waypoints` | — | Mission Planner görev dosyası (PLAN → Load): kalkış, iki nokta, servo 9 ile yük bırakma, eve dönüş. Alıştırma amaçlıdır. |
+| `aruco_olustur.py` | — | `kutular.csv`'deki her kutunun `aruco_id`'si için `DICT_4X4_250` sözlüğünden bir ArUco işareti üretir, çevresine beyaz kenar ekler ve `aruco_<id>.png` olarak kaydeder. Basılıp kutuların üstüne yapıştırılacak. |
+| `aruco_101.png` … `aruco_103.png` | — | `aruco_olustur.py`'nin ürettiği işaretler (600×600 piksel). |
+| `aruco_oku.py` | — | Bir fotoğraftaki ArUco işaretini bulur; kimliğini ve görüntüdeki merkezini yazdırır, işaretin çevresini çizip `sonuc_test_<dosya>` olarak kaydeder. Kullanım: `python aruco_oku.py RESIM_DOSYASI`. |
+| `kamera_oku.py` | — | Bilgisayarın kamerasını açar, her karede ArUco işaretini arar ve bulduğunu canlı pencerede çizer. Çıkmak için `q`. WSL kamerayı göremediği için **Windows'tan** çalıştırılır (aşağıya bakın). |
+| `foto101.jpeg`, `30_cm.jpeg`, `sonuc_101.jpg` | — | Okuma testlerinin fotoğrafları: ekrandaki 101 numaralı işaretin telefonla çekilmiş hali ve okuma sonucunun çizildiği resim. |
 | `IHA-proje.py` | — | Aşama 1'deki Python temelleri alıştırmaları. İHA'ya bağlanmaz. |
 | `REHBER_SITL.md` | — | SITL ve Mission Planner kurulum rehberi (taslak; son hali 20 Aralık). |
 
@@ -152,3 +157,45 @@ Kademe 1'in yazılım akışı, fotoğraf hariç, SITL'de baştan sona çalış�
 - İniş döngüsünden sonra görevden çıkılmayınca "hedefe varıldı → LAND → tamamlandı" sonsuza kadar tekrarlandı.
 - `break`'ten sonra yazılan `print` hiç çalışmadı; bağlantı kopunca panel sessizce kapandı.
 - `except` sonrası `break` olmayınca eski mesaj yeni gibi tekrar tekrar yazdırıldı.
+
+## ArUco ile kutu tanıma (2–5 Aralık 2026)
+
+Kutuların üstüne yapıştırılacak işaretler üretiliyor; fotoğrafta ve canlı kamerada işaretin kimliği ve görüntüdeki yeri okunuyor. Henüz Raspberry Pi'de denenmedi; `gorev.py` ile birleştirilmedi.
+
+**Kamerayı Windows'tan çalıştırmak:** WSL'in çekirdeğinde kamera sürücüsü yok. Windows'a Python 3.12 ve WSL'dekiyle **aynı** OpenCV sürümü kuruldu (`py -m pip install opencv-python==5.0.0.93`); PowerShell'de `cd \\wsl.localhost\Ubuntu\home\<kullanici_adi>\IHA-proje` ve `py kamera_oku.py`.
+
+**Zorlama testi** (ekranda gösterilen 101 numaralı işaret, telefon kamerası, 1200×1600 fotoğraf):
+
+| Koşul | Sonuç | İşaret kenarı (piksel) |
+|---|---|---|
+| 30 cm, karşıdan | okundu | 446 |
+| 1 m | okundu | 153 |
+| 2 m, 3 m | okunmadı (ekran parlaması; basılı kağıtla tekrarlanacak) | ~70 ve altı |
+| 45° ve daha dar açı | okundu | 160–169 |
+| Karanlık oda | okundu (ekran kendi ışığını veriyor) | 153 |
+| Bir köşesi parmakla kapalı | okunmadı | — |
+| Hareket bulanıklığı | okunmadı | — |
+
+Sonuç: İHA fotoğrafı çekerken havada sabit durmalı; işaretin dört köşesi de görünmeli. Uçuş yüksekliği "işaret fotoğrafta en az kaç piksel olmalı" sorusundan hesaplanacak.
+
+### Ne öğrendim
+
+- **ArUco sözlükleri:** `DICT_4X4_50` yalnızca 0–49 arası kimlik içerir; 101–103 için `DICT_4X4_250` gerekiyor.
+- **Beyaz kenar (quiet zone):** İşaretin çevresinde beyaz boşluk yoksa siyah kenar arka plandan ayrılamıyor ve işaret bulunamıyor. `copyMakeBorder` ile eklendi.
+- **Görüntü koordinatları:** (0, 0) sol üst köşe, y aşağı doğru büyür. Köşeler sol üstten başlayıp saat yönünde gelir; merkez dört köşenin ortalaması (`mean(axis=0)`).
+- **Sürüm farkı:** OpenCV 5'te `idler` tek boyutlu (`idler[0]` = 101); eski örneklerdeki `idler[0][0]` hata verir. Bu yüzden Windows'a da aynı sürüm kuruldu.
+- **Renkli ve gri:** Arama gri kopyada yapılır, çizim renkli resmin üstüne.
+- **`sys.argv`:** Dosya adını koddan değil komut satırından almak; kontrolü (`len(sys.argv) < 2`) kullanmadan önce yapmak.
+- **Canlı kamera:** `VideoCapture`, `read()` (başarılı mı + kare), `imshow`, `waitKey`; sözlük ve dedektör döngüden önce bir kez oluşturulur.
+
+### Ne çalışmadı
+
+- `DICT_4X4_50` ile 101 numaralı işaret üretilemedi.
+- Beyaz kenarsız işaret, kendi ürettiğim dosyada bile okunmadı.
+- Döngüden kalan değişken (`kutu`) kullanılınca hep son kutunun işareti üretildi.
+- `idler[0][0]` OpenCV 5'te `IndexError` verdi.
+- Çizim fonksiyonuna resim yerine dosya adı verildi.
+- `sys.argv` listesinin tamamı dosya adı yerine verildi; uzunluk kontrolü kullanımdan sonra yazılınca kendi mesajım yerine `IndexError` çıktı.
+- Döngüde `kamera.read()` iki kez çağrıldı: karelerin yarısı atıldı ve `not kamera.read()` hiçbir zaman doğru olmadı.
+- VS Code dosyayı başka biri (Claude) diskte değiştirdikten sonra "Overwrite" ile kaydedince yapılan düzeltmeler silindi.
+
