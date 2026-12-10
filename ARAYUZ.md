@@ -1,6 +1,6 @@
 # ARGUS Panel ↔ İHA mesaj formatı
 
-**Sürüm:** 0.1 (taslak), 28 Kasım 2026
+**Sürüm:** 0.2 (taslak), 10 Aralık 2026 — 0.1'den farkı: `sonuc` mesajında `okunan_aruco_id` (tek sayı) yerine `okunan_aruco_idler` (liste); fotoğraf alınamazsa ne olacağı (4.3).
 **Durum:** Görev paneli v1 (Kademe 1) için. Değişiklikler bu dosyada, sürüm numarası artırılarak yapılır.
 
 Bu belge, stok sahası yönetim paneli ile İHA'daki görev programının birbirine hangi mesajları, hangi biçimde gönderdiğini tanımlar. Panel ve görev programı farklı kişiler tarafından yazılsa bile bu belgeye uyduğu sürece birlikte çalışmalıdır.
@@ -104,7 +104,7 @@ Hedefte iş bitince **bir kez** gönderilir (panel `durum` ile almadıysa son du
 | Alan | Tür | Açıklama |
 |---|---|---|
 | `sonuc` | yazı | `bulundu`, `yanlis_yerde`, `bulunamadi` ya da `foto_cekildi` |
-| `okunan_aruco_id` | sayı ya da `null` | Kamerada okunan işaret; okunamadıysa `null` |
+| `okunan_aruco_idler` | sayı listesi | Fotoğrafta okunan bütün işaretler, örn. `[101, 103]`. Hiç okunamadıysa boş liste `[]`. Bir fotoğrafa birden fazla kutu girebileceği için liste. |
 | `enlem`, `boylam` | sayı | Fotoğrafın çekildiği konum |
 | `foto` | yazı | Fotoğraf dosyasının adı, örn. `"G-0001_A-3.jpg"` |
 
@@ -113,9 +113,11 @@ Hedefte iş bitince **bir kez** gönderilir (panel `durum` ile almadıysa son du
 - `bulunamadi`: Konumda (ve aramada) işaret okunamadı.
 - `foto_cekildi`: **Kademe 1** sonucu. İHA henüz işaret okumuyor; yalnızca fotoğraf çekti, kararı panel/insan verir.
 
+**Fotoğraf alınamazsa** (kamera arızası) `sonuc` gönderilmez; `bulunamadi` da gönderilmez, çünkü "baktım, yok" ile "bakamadım" farklıdır. Görev programı `hata` gönderir (ör. `"neden": "Fotograf alinamadi"`) ve iner.
+
 ```json
 {"surum": 0, "tip": "sonuc", "gorev_id": "G-0001", "zaman": 1764331240.2,
- "sonuc": "foto_cekildi", "okunan_aruco_id": null,
+ "sonuc": "foto_cekildi", "okunan_aruco_idler": [],
  "enlem": -35.3628125, "boylam": 149.1652378, "foto": "G-0001_A-3.jpg"}
 ```
 
