@@ -14,7 +14,21 @@ def isaretleri_oku(resim_dosyasi):
     for aruco_id in idler:
         okunanlar.append(int(aruco_id))
     return okunanlar
+def karar_ver(okunanlar, beklenen_id):
+    if okunanlar is None:
+        return None
+    if beklenen_id in okunanlar:
+        return "bulundu"
+    elif len(okunanlar) == 0:
+        return "bulunamadi"
+    else: 
+        return "yanlis_yerde"
 if __name__ == "__main__":
+    print(karar_ver(None, 102))         # None
+    print(karar_ver([102], 102))        # bulundu
+    print(karar_ver([101], 102))        # yanlis_yerde
+    print(karar_ver([], 102))           # bulunamadi
+    print(karar_ver([101, 102], 102))   # bulundu
     print(isaretleri_oku("foto101.jpeg"))
     print(isaretleri_oku("kapatma.jpeg"))
     print(isaretleri_oku("olmayan_dosya.jpeg"))
