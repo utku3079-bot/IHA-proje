@@ -70,6 +70,9 @@ while True:
     if cevap["tip"] == "hata":
         print(f"HATA: {cevap["neden"], cevap["eylem"]}")
         break
+    elif cevap["tip"] == "sonuc":
+        print(f"SONUC: {gorev["kutu"]} / {gorev["konum_adi"]} → {cevap["sonuc"]} (okunan: {cevap["okunan_aruco_idler"]})")
+        continue
     else:
         print(f" Asama : {cevap["asama"]}, irtifa: {cevap["irtifa"]}, kalan mesafe: {cevap["hedefe_mesafe"]:.1f}")
     if cevap["asama"] == "tamamlandi":

@@ -5,6 +5,7 @@ import math
 import socket
 import json
 from konum_hesap import mesafe
+from aruco_karar import isaretleri_oku, karar_ver
 gorev_tamamlandi = False
 TYPE_MASK = 3576
 TIMEOUT_SURESI = 5
@@ -17,6 +18,7 @@ GUIDED_MOD = 4
 INIS_SURE_SINIRI = 60
 ARMED_BITI = mavutil.mavlink.MAV_MODE_FLAG_SAFETY_ARMED
 LAND_MOD = 9
+SITL_FOTOGRAF = "olmayan.jpeg"
 BAGLANTI_ADRESI = "udpin:127.0.0.1:14552"
 def durum_gonder(asama, konum):
     # ARAYUZ.md'deki "durum" mesajini panele gonderir.
@@ -48,7 +50,20 @@ def hata_gonder(neden, eylem):
     }
     yazi = json.dumps(mesaj)
     s.sendto(yazi.encode(), (adres[0], PANEL_PORTU))
-
+def sonuc_gonder(sonuc, okunanlar, konum):
+    sonuc_mesaj = {
+        "surum": 0,
+        "tip": "sonuc",
+        "sonuc": sonuc,
+        "okunan_aruco_idler" : okunanlar,
+        "gorev_id": gorev["gorev_id"],
+        "zaman": time.time(),
+        "enlem": konum.lat / 10000000,
+        "boylam": konum.lon / 10000000,
+        "foto": SITL_FOTOGRAF
+    }
+    yazi = json.dumps(sonuc_mesaj)
+    s.sendto(yazi.encode(), (adres[0], PANEL_PORTU))
 def mod_bekle(mod_numarasi):
      baslangic = time.time()
      while time.time() - baslangic < TIMEOUT_SURESI: 
@@ -134,6 +149,12 @@ try:
             print("hedefe varildi")
             durum_gonder("hedefte", konum)
             time.sleep(BEKLEME_SURESI)
+            okunanlar = isaretleri_oku(SITL_FOTOGRAF)
+            sonuc = karar_ver(okunanlar, gorev["aruco_id"])
+            if sonuc is None:
+                hata_gonder("Fotograf alinamadi", "LAND")
+            else:
+                sonuc_gonder(sonuc, okunanlar, konum)
             baglanti.set_mode("LAND")
             mod_bekle(LAND_MOD)
             durum_gonder("inis", konum)
